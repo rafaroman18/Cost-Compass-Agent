@@ -4,6 +4,9 @@ import nltk
 from nltk.stem import SnowballStemmer
 from nltk.corpus import stopwords
 import re
+from numpy import argsort, flip
+
+from .paths import CHUNKS_PATH
 
 nltk.download('punkt_tab')
 nltk.download('stopwords')
@@ -18,7 +21,7 @@ class BM25_Retriever:
         # Initializing chunks and texts from chunks
         self.chunks = []
         self.texts = []
-        with open("Steps/Step 4 - RAG Benchmark/chunks.jsonl", "r", encoding="utf-8") as f:
+        with open(CHUNKS_PATH, "r", encoding="utf-8") as f:
             # Inserting the chunks into a list
             for l in f.read().split('\n'):
                 if l != '':
@@ -52,6 +55,30 @@ class BM25_Retriever:
 
         # Retrieve the K most similar chunks
         return self.bm25.get_top_n(prompt_tok, self.chunks, k)
+
+    def retrieve_indexes(self, user_prompt: str, k=5):
+        """
+        Retrieves the indexes of the chunks that best match the user question using the BM25 strategy.
+
+        Params:
+
+            user_prompt: The user question or petition.
+            k: The number of chunks to return.
+
+        Returns:
+
+            list: The indexes of the k best-scoring chunks sorted from highest to lowest BM25 score.
+        """
+
+        # Tokenizing the user prompt 
+        prompt_tok = self.__preprocess_text(user_prompt)
+        
+        # Get the BM25 score of each chunk
+        scores = self.bm25.get_scores(prompt_tok)
+
+        # Return the indexes of the k best matches
+        return flip(argsort(scores)[-k:])
+
     
     def __preprocess_text(self, text: str):
         """

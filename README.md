@@ -59,7 +59,7 @@ The agent is evaluated with 92 questions in Spanish (`Steps/Step 2 - Validation 
 | 7 | Model comparison: local, GPT, Gemini | Planned |
 | 8 | Demo, API and error analysis | Planned |
 
-The two experiments are: which RAG strategy works best (naive, BM25, hybrid, reranking, query rewriting), measured with recall@k, MRR and faithfulness, and which model answers best and at what latency and cost.
+The two experiments are: which RAG strategy works best (naive, BM25, hybrid, reranking), measured with recall@k, MRR and faithfulness, and which model answers best and at what latency and cost.
 
 ## Results
 
