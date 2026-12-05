@@ -124,3 +124,4 @@ wrapt==2.5.2
 fonttools==4.68.0
 rank-bm25
 nltk
+pandas
