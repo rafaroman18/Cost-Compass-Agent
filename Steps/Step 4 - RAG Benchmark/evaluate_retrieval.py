@@ -42,18 +42,18 @@ class EvaluateRetrieval:
 
         # Splitting the pdf files and pages of the sources into keys
         for q in self.eval_set:
-            q['file'], q['page'] = self.__split_pdf_page(q['sources'])
+            q['file_page'] = self.__split_pdf_page(q['sources'])
 
         # Defining results and joining them into a single list
-        self.naive_results = {'strategy': 'Naive', 'success': [], 'time': [], 'recall_n': 0, 'MRR': 0}
-        self.bm25_results = {'strategy': 'BM25', 'success': [], 'time': [], 'recall_n': 0, 'MRR': 0}
-        self.hybrid_results = {'strategy': 'Hybrid', 'success': [], 'time': [], 'recall_n': 0, 'MRR': 0}
-        self.reranking_results = {'strategy': 'Reranking', 'success': [], 'time': [], 'recall_n': 0, 'MRR': 0}
+        self.naive_results = {'strategy': 'Naive', 'success': [], 'time': [], 'recall_n': 0, 'MRR': 0, 'failed': [],}
+        self.bm25_results = {'strategy': 'BM25', 'success': [], 'time': [], 'recall_n': 0, 'MRR': 0, 'failed': []}
+        self.hybrid_results = {'strategy': 'Hybrid', 'success': [], 'time': [], 'recall_n': 0, 'MRR': 0, 'failed': []}
+        self.reranking_results = {'strategy': 'Reranking', 'success': [], 'time': [], 'recall_n': 0, 'MRR': 0, 'failed': []}
         self.results = [self.naive_results, self.bm25_results, self.hybrid_results, self.reranking_results]
 
     def __split_pdf_page(self, sources: list):
         """
-        Splits the pdf sources of a question into the names of the files and the page numbers.
+        Splits the pdf sources of a question into (file name, page number) pairs.
 
         Params:
 
@@ -61,12 +61,10 @@ class EvaluateRetrieval:
 
         Returns:
 
-            files: The names of the pdf files of the sources.
-            pages: The page numbers of the sources.
+            file_page: The (file name, page number) pairs of the pdf sources.
         """
 
-        files = []
-        pages = []
+        file_page = []
 
         for source in sources:
 
@@ -84,10 +82,9 @@ class EvaluateRetrieval:
                 page.remove('y')
 
             # Saving only the name of the file and not the path
-            files.append(file.split('/')[-1])
-            pages += page
+            file_page += [(file.split('/')[-1], p) for p in page]
 
-        return files, pages
+        return file_page
 
     def __check_if_correct_answer(self, q: json, chunks:list, n):
         """
@@ -95,7 +92,7 @@ class EvaluateRetrieval:
 
         Params:
 
-            q: The question (with its 'file' and 'page' lists).
+            q: The question (with its 'file_page' list of (file, page) pairs).
             chunks: The retrieved chunks, sorted from most to least relevant.
             n: The number of chunks to check.
             
@@ -110,8 +107,8 @@ class EvaluateRetrieval:
 
         # Checking all the chunks
         while((not correct) & (pos<len(chunks)) & (pos < n)):
-            if ((chunks[pos]['file'] in q['file']) & (str((chunks[pos]['page'])) in q['page'])): # Page criteria
-            # if ((chunks[pos]['file'] in q['file'])): # File criteria
+            if ((chunks[pos]['file'], str(chunks[pos]['page'])) in q['file_page']): # Page criteria
+            # if (chunks[pos]['file'] in [f for f, _ in q['file_page']]): # File criteria
                 correct = True
             pos+=1
 
@@ -191,9 +188,12 @@ class EvaluateRetrieval:
 
                 # Saving results
                 self.results[i]['success'].append(1 if correct else 0)
+                if not correct:
+                    self.results[i]['failed'].append({'failed_question': q['id'], 'retrieved': [f"page: {c['page']} - file: {c['file']}" for c in retr_chunks]})
                 self.results[i]['time'].append(float("{:.3f}".format(end-start)))
                 self.results[i]['recall_n'] += recall_n
                 self.results[i]['MRR'] += MRR
+
 
                 logger.info('[%s] %s | correct=%s | position=%d | %d chunks | %.3fs',
                             name, q['id'], correct, pos, len(retr_chunks), end - start)

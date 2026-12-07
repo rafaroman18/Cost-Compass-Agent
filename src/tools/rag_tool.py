@@ -1,34 +1,51 @@
-from pydantic_ai import Agent, RunContext
-from src.retrieval.naive import Naive_Retriever
-from src.retrieval.bm25 import BM25_Retriever
-from src.retrieval.reranking import Reranking_Retriever
+from pydantic_ai import RunContext
+from src.agent.dependencies import Dependencies
+from src.output_types.rag_result import Chunks, RAGResult
+from src.utils.document_sources import DOCUMENT_SOURCES
+from src.utils.logging_config import setup_logging
+import logging
 
-async def rag_tool_router(ctx: RunContext[None], data_to_retrieve: str, strategy: str) -> dict:
+setup_logging()
+logger = logging.getLogger(__name__)
+
+async def rag_tool(ctx: RunContext[Dependencies], data_to_retrieve: str) -> RAGResult:
     """
-        Herramienta: obtiene información relevante de la BBDD.
+        Herramienta: busca información en los documentos almacenados (leyes y decretos del BOE, notas de prensa del INE,
+        informes del SEPE, de Red Eléctrica, del Banco de España, del Observatorio de Vivienda y del Ministerio de Agricultura).
 
-        Ejecuta un agente que crea las distintas consultas SQL para obtener la información solicitada de la BBDD.
+        Úsala para explicaciones, normativa y contexto: qué dice una ley, qué cambió con una reforma, a qué se debió una subida.
+        Para cifras exactas de las tablas (índices, tasas de paro, precios de la luz) usa la herramienta de SQL.
+
+        Escribe la consulta con palabras clave y no con la pregunta entera: nombre de la norma o del informe, el año y los
+        términos importantes. Por ejemplo: "Real Decreto-ley 32/2021 contrato obra o servicio". Si la pregunta tiene varios temas,
+        haz una búsqueda por cada uno. Escribe las cifras como aparecen en los textos (1080, no 1.080).
 
         Args:
-            ctx: Estado del agente.
-            data_to_retrieve: La información solicitada.
-            strategy: El tipo de retriever a utilizar para obtener la información (estrategia RAG). Hay 4 tipos: Naive, BM25, Reranking y Rewriting
+            ctx: Estado del agente y las dependencias creadas.
+            data_to_retrieve: Las palabras clave de la información que quieres buscar en los documentos.
 
         Returns:
-            dict: Un diccionario que contiene la información requerida y las consultas lanzadas.
+            RAGResult: Los 10 fragmentos más relevantes. Cada uno trae su texto y su fuente (documento y página),
+            que debes citar al responder.
     """
 
-    match strategy:
-        case "Naive":
-            agent = 
+    logger.info("RAG ← consulta: %s", data_to_retrieve)
 
-        
+    # Retrieve the data
+    data = ctx.deps.retriever.retrieve(data_to_retrieve, k=10)
 
-    # Transform the chunks into text
-    retrieved_text = """"""
-    for i, c in enumerate(chunks):
-        retrieved_text += f"[{i+1}] {c['file']}, page {c['page']}, block: {c['block']}\n{c['chunk']}\n\n" 
-        
-        return retrieved_text
-    
-    return {'data': 'Test_data', 'SQL': 'SELECT * FROM precio_vivienda_2024'}
+    # Create the final response
+    chunks_res = []
+    for c in data:
+
+        # Insert the text
+        text = c['chunk']
+        source = DOCUMENT_SOURCES[c['file']]
+        source = source.model_copy(update={"notes": f"Pág. {c['page']} // {source.notes}"})
+
+        chunks_res.append(Chunks(text=text, source=source))
+
+    logger.info("RAG → %d chunks: %s", len(chunks_res), [(c.source.title, c.source.notes[:8]) for c in chunks_res[:3]])
+
+    # Return the final response
+    return RAGResult(data_to_retrieve=data_to_retrieve, chunks=chunks_res)

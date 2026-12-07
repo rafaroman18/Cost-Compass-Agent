@@ -6,4 +6,4 @@ Agent   ->  Tools   ->  SQL
                     ->  API
 ```
 
-We will build this architecture with PydanticAI. Because we can also integrate different models with this framework (GPT, Gemini, Ollama...). 
+I build this architecture with Pydantic AI and an OpenAI GPT model. A single agent decides which tools to call, and each tool returns its data together with its source.

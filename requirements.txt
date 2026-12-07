@@ -125,3 +125,9 @@ fonttools==4.68.0
 rank-bm25
 nltk
 pandas
+matplotlib==3.11.2
+contourpy==1.4.0
+cycler==0.12.1
+kiwisolver==1.5.1
+pillow==13.0.0
+pyparsing==3.3.3

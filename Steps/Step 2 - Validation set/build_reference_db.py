@@ -5,7 +5,7 @@ import re
 import sqlite3
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-B = os.path.join(HERE, "..", "..", "Step 1 - Data and domain") + os.sep
+B = os.path.join(HERE, "..", "Step 1 - Data and domain") + os.sep
 DB = os.path.join(HERE, "ref.db")
 if os.path.exists(DB):
     os.remove(DB)
@@ -14,7 +14,7 @@ c = con.cursor()
 
 def rd(p, enc="cp1252"):
     return list(csv.reader(io.TextIOWrapper(open(B + p, "rb"), encoding=enc), delimiter=";"))[1:]
-
+ref
 num = lambda s: None if s.strip() in ("", "..") else float(s.replace(",", "."))
 strip = lambda s: re.sub(r"^\d\d ", "", s)
 

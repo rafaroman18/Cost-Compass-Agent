@@ -1,42 +1,41 @@
 # Simplified Overview
 
 ```
-Question ─► ROUTER ─► TOOLS ─────────► SYNTHESIZER ─► Answer + sources
-           (classifies) · rag_search    (writes with
-                        · sql_query      the evidence)
-                        · both / none
+Question ─► Agent (LLM) ◄──► Tools
+                │             · rag_search
+                │             · sql_query
+                │             · API tools
+                ▼             · chart_tool
+        Answer + sources
 ```
 
-- **Router**: decides which tool to use and returns JSON.
-- **Tools**: executed by code. `rag_search` uses the best strategy from the benchmark; `sql_query` generates, validates and runs SQL in read-only mode.
-- **Synthesizer**: receives the question + evidence and writes the answer with citations.
+- **Agent**: a single agent (Pydantic AI + GPT). It decides which tools to call, in which order and how many times, and writes the final answer with its sources. There is no separate router.
+- **Tools**: executed by code. `rag_search` uses the best strategy from the benchmark (BM25, 10 chunks); `sql_query` validates and runs SQL in read-only mode; the API tools call the INE and Red Eléctrica; `chart_tool` draws the charts. Each tool returns its data together with its source.
 
-## Three Project Blocks
+## Two Project Blocks
 
 | Block | What is compared | What stays fixed |
 |---|---|---|
-| **A. RAG Benchmark** | Retrieval strategies (naive, BM25, hybrid, reranking, rewriting) | Model, corpus, prompts |
-| **B. Models** | Local, GPT, Gemini | Everything else |
+| **A. RAG Benchmark** | Retrieval strategies (naive, BM25, hybrid, reranking) | Corpus, chunks and embedding model |
+| **B. Agent evaluation** | Nothing is compared: the final agent is scored on the validation set | The chosen strategy (BM25, 10 chunks) and the GPT model |
 
 ## Steps
 
 1. **Domain and data**: pick a topic with documents and tables that complement each other.
-2. **Evaluation set**: ~75 labeled questions (document, SQL, both, unanswerable).
-3. **Base infrastructure**: model-agnostic LLM layer with caching, Ollama running on GPU.
-4. **RAG benchmark** (block A): baseline, variants, results table.
-5. **SQL tool**: schema, generation, validation, retries; evaluated separately.
-6. **Agent**: router, tools and synthesizer; evaluation of each stage.
-7. **Model comparison** (block B): same experiments with the three models.
+2. **Evaluation set**: 92 labeled questions (document, SQL, both, API, unanswerable).
+3. **LLM layer**: Pydantic AI agent with GPT.
+4. **RAG benchmark** (block A): four retrieval strategies, results table and error analysis.
+5. **SQL tool**: schema, validation, retries; evaluated separately.
+6. **Agent**: one agent with the RAG, SQL, API and chart tools, and an answer with sources.
+7. **Agent evaluation** (block B): run the agent on the validation set and score the answers.
 8. **Presentation**: demo, API, README in English with error analysis and limitations.
 
 ## What You Measure at Each Step
 
-- Step 4: recall@k, MRR, faithfulness.
+- Step 4: recall@k and MRR (file and page criterion).
 - Step 5: *execution accuracy*.
-- Step 6: router accuracy and final answer quality.
-- Step 7: quality, latency and cost per model.
-
-The natural next step is **step 1**: choosing the domain. Tell me when you want to start and we'll go through it.
+- Step 6: none, the agent is checked by hand with example questions.
+- Step 7: correct answer by category, correct source, tool used, abstention on unanswerable questions, and tokens and cost per question.
 
 ## Blocks
 
