@@ -8,3 +8,4 @@ class Dependencies:
     retriever: BM25_Retriever
     db_cur: Cursor
     charts: list[ChartResult] = field(default_factory=list)
+    rag_calls: int = 0

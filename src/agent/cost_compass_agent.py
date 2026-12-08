@@ -1,7 +1,10 @@
 import os
 import logging
 from dotenv import load_dotenv
-from pydantic_ai import Agent
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.tools import ToolDefinition
+from pydantic_ai.usage import UsageLimits
+from pydantic_ai.exceptions import UsageLimitExceeded, ModelContextWindowExceededError
 from src.prompts.agent_prompt import AGENT_PROMPT
 from src.tools.rag_tool import rag_tool
 from src.tools.api_tool import ine_unemployment_tool, ree_pvpc_tool
@@ -11,12 +14,25 @@ from src.utils.logging_config import setup_logging
 from src.output_types.final_answer import FinalAnswer
 from src.retrieval.bm25 import BM25_Retriever
 from src.agent.dependencies import Dependencies
+from src.agent.limits import MAX_RAG_CALLS
 import sqlite3
+import time
+from pydantic_ai import AgentRunResultEvent, FunctionToolCallEvent, FunctionToolResultEvent
 
 setup_logging()
 logger = logging.getLogger(__name__)
 
 load_dotenv()
+
+USAGE_LIMITS = UsageLimits(tool_calls_limit=15, request_limit=20)   # backstop for any runaway loop
+LIMIT_MESSAGE = FinalAnswer(answer='No he podido completar la respuesta: he necesitado demasiadas consultas. Prueba a reformular la pregunta de forma más concreta.',
+                            sources=[], can_answer=False)
+
+
+async def _limit_rag_calls(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
+    """Hides the RAG tool once it has been used MAX_RAG_CALLS times in the current question."""
+    return tool_def if ctx.deps.rag_calls < MAX_RAG_CALLS else None
+
 
 class CostCompassAgent():
     def __init__(self, model):
@@ -35,7 +51,7 @@ class CostCompassAgent():
                            output_type=FinalAnswer)
 
         # Assigning the tools
-        self.agent.tool(rag_tool, retries=3)
+        self.agent.tool(rag_tool, retries=3, prepare=_limit_rag_calls)
         self.agent.tool(ine_unemployment_tool, retries=3)
         self.agent.tool(ree_pvpc_tool, retries=3)
         self.agent.tool(chart_tool, retries=3)
@@ -54,8 +70,13 @@ class CostCompassAgent():
 
         # Removing the charts of the previous question
         self.deps.charts.clear()
+        self.deps.rag_calls = 0
 
-        result = self.agent.run_sync(user_prompt, deps=self.deps)
+        try:
+            result = self.agent.run_sync(user_prompt, deps=self.deps, usage_limits=USAGE_LIMITS)
+        except (UsageLimitExceeded, ModelContextWindowExceededError):
+            self.last_usage, self.last_tools = None, []
+            return LIMIT_MESSAGE
         logger.info('Tokens used: %s', result.usage)
 
         # Kept for the evaluation: the tools called and the usage of the last question
@@ -64,9 +85,64 @@ class CostCompassAgent():
 
         return result.output
 
+    async def ask_stream(self, user_prompt: str):
+        """
+        Asks a question to the agent and yields events while it works: each tool call, each tool result and the final answer.
+
+        Params:
+            user_prompt: The question of the user.
+
+        Yields:
+            dict: Events with a 'type' key: 'tool_call', 'tool_result' or 'final'.
+        """
+
+        self.deps.charts.clear()
+        self.deps.rag_calls = 0
+        start = time.time()
+
+        try:
+            async with self.agent.run_stream_events(user_prompt, deps=self.deps, usage_limits=USAGE_LIMITS) as events:
+                async for event in events:
+                    if isinstance(event, FunctionToolCallEvent):
+                        yield {'type': 'tool_call', 'id': event.part.tool_call_id, 'tool': event.part.tool_name, 'args': event.part.args_as_dict()}
+
+                    elif isinstance(event, FunctionToolResultEvent):
+                        yield {'type': 'tool_result', 'id': event.tool_call_id, 'tool': event.part.tool_name,
+                               'ok': event.part.part_kind == 'tool-return', 'summary': self._summarize(event.part)}
+
+                    elif isinstance(event, AgentRunResultEvent):
+                        out = event.result.output
+                        usage = event.result.usage
+                        yield {'type': 'final', 'answer': out.answer, 'can_answer': out.can_answer,
+                               'sources': [s.model_dump() for s in out.sources],
+                               'charts': ['/charts/' + os.path.basename(c.file_path) for c in self.deps.charts],
+                               'seconds': round(time.time() - start, 1), 'tokens': usage.input_tokens + usage.output_tokens}
+        except (UsageLimitExceeded, ModelContextWindowExceededError):
+            yield {'type': 'final', 'answer': LIMIT_MESSAGE.answer, 'can_answer': False, 'sources': [], 'charts': [],
+                   'seconds': round(time.time() - start, 1), 'tokens': 0}
+
+    @staticmethod
+    def _summarize(result) -> str:
+        """Short text that describes what a tool returned (for the interface)."""
+
+        if result.part_kind != 'tool-return':
+            return 'Reintentando con otra consulta'
+        data = result.content
+        if hasattr(data, 'row_count'):
+            return f"{data.row_count} filas" + (' (truncado)' if data.truncated else '')
+        if hasattr(data, 'chunks'):
+            if not data.chunks:
+                return 'Límite de búsquedas alcanzado'
+            return f"{len(data.chunks)} fragmentos"
+        if hasattr(data, 'rows'):
+            return f"{len(data.rows)} datos"
+        if hasattr(data, 'series'):
+            return data.title
+        return 'Hecho'
+
 
 if __name__ == "__main__":
     cost_compass_agent = CostCompassAgent(f"openai:{os.getenv('GPT_LIGHT_MODEL')}")
 
-    answer = cost_compass_agent.ask("Quiero que me hagas un análisis del desempleo con respecto al precio de la vivienda desde 2020 hasta 2023. Utiliza todas las herramientas posibles. Incluye un gráfico de la relación que generes.")
+    answer = cost_compass_agent.ask("Dime la evolución del desempleo por sexos desde 2020 hasta el día de hoy 2026. Haz una gráfica que lo ejemplifique.")
     print(answer)

@@ -1,5 +1,6 @@
 from pydantic_ai import RunContext
 from src.agent.dependencies import Dependencies
+from src.agent.limits import MAX_RAG_CALLS
 from src.output_types.rag_result import Chunks, RAGResult
 from src.utils.document_sources import DOCUMENT_SOURCES
 from src.utils.logging_config import setup_logging
@@ -29,7 +30,14 @@ async def rag_tool(ctx: RunContext[Dependencies], data_to_retrieve: str) -> RAGR
             que debes citar al responder.
     """
 
-    logger.info("RAG ← consulta: %s", data_to_retrieve)
+    ctx.deps.rag_calls += 1
+
+    # Hard limit: the model can ask for several searches in parallel, which the 'prepare' function can't stop
+    if ctx.deps.rag_calls > MAX_RAG_CALLS:
+        logger.info("RAG ← consulta %d rechazada: límite de búsquedas", ctx.deps.rag_calls)
+        return RAGResult(data_to_retrieve=data_to_retrieve, chunks=[],
+                         message="Límite de búsquedas alcanzado. No hagas más búsquedas: responde con lo que ya tienes o indica que no encuentras la información.")
+    logger.info("RAG ← consulta %d: %s", ctx.deps.rag_calls, data_to_retrieve)
 
     # Retrieve the data
     data = ctx.deps.retriever.retrieve(data_to_retrieve, k=10)

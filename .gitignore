@@ -32,3 +32,6 @@ Steps/Step 4 - RAG Benchmark/chunks/
 *.npy
 chunks/
 chunks.jsonl
+
+output/
+Demo/

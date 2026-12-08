@@ -15,6 +15,10 @@ I left out query rewriting. It needs an LLM and I wanted to compare only the ret
 
 The code is in `src/retrieval/` and the evaluation in `evaluate_retrieval.py`.
 
+## What I changed in the chunks
+
+In the first version each chunk contained only the text of the page. Many chunks don't say which law or report they come from ("the limit applies until 31 December 2023"), so a query with the name of the law could not find them. In the second version **I added the title of the document (from `DOCUMENT_SOURCES`) at the beginning of each chunk**, without counting its tokens, and I regenerated the chunks and the embeddings. Both versions are compared below.
+
 ## How I measured
 
 I used the 39 questions of the validation set whose answer is in a PDF (24 `doc` and 15 `both`). **The criterion is the page:** a question counts as solved only if one of the retrieved chunks comes from the right file **and** the right page of the same source. I want the strategy to bring the information from the right section of the document, not just from the right document. It is a strict criterion, so the numbers are a lower bound of what the agent will really find.
@@ -22,69 +26,61 @@ I used the 39 questions of the validation set whose answer is in a PDF (24 `doc`
 - **Recall@k:** in how many questions the right chunk is in the top k.
 - **MRR:** how high the first right chunk is (1 if it is the first one).
 
-I ran the benchmark with 5 and with 10 chunks.
+All the results are with 10 chunks.
 
 ## Results
 
-10 chunks:
+With the title in each chunk (final version):
 
-| Strategy | Recall@10 | MRR | Time per question |
-|---|---|---|---|
-| Naive | 0.67 | 0.39 | 0.05 s |
-| BM25 | 0.69 | 0.43 | 0.02 s |
-| Hybrid | 0.67 | 0.43 | 0.08 s |
-| Reranking | 0.67 | 0.50 | 1.3 s |
+| Strategy | Recall@10 | MRR | Time per question | Failed questions |
+|---|---|---|---|---|
+| Naive | 0.77 | 0.49 | 0.04 s | 9 |
+| BM25 | 0.90 | 0.51 | 0.03 s | 4 |
+| Hybrid | 0.90 | 0.50 | 0.07 s | 4 |
+| Reranking | 0.90 | 0.65 | 2.1 s | 4 |
 
-5 chunks:
+Before, with only the text of the page:
 
-| Strategy | Recall@5 | MRR | Time per question |
-|---|---|---|---|
-| Naive | 0.56 | 0.38 | 0.05 s |
-| BM25 | 0.67 | 0.43 | 0.02 s |
-| Hybrid | 0.59 | 0.42 | 0.08 s |
-| Reranking | 0.62 | 0.49 | 1.3 s |
+| Strategy | Recall@10 | MRR | Time per question | Failed questions |
+|---|---|---|---|---|
+| Naive | 0.67 | 0.39 | 0.05 s | 13 |
+| BM25 | 0.69 | 0.43 | 0.02 s | 12 |
+| Hybrid | 0.67 | 0.43 | 0.08 s | 13 |
+| Reranking | 0.67 | 0.50 | 1.3 s | 13 |
+
+**Adding the title improved every strategy**, and BM25, Hybrid and Reranking went from about 0.67 to 0.90 (BM25 solves 8 more questions out of 39). The change fixed the questions that name a law or a report, such as `DOC-12`, `DOC-13`, `DOC-18`, `DOC-21`, `BOTH-01`, `BOTH-10` and `BOTH-11`, because the title brings the right document up. Naive improved less (0.77), probably because the title is only a few words inside a vector of 400 tokens, while for the keywords of BM25 it is a strong signal.
 
 ## Why BM25 with 10 chunks
 
-- **BM25.** It has the best recall with 5 and with 10 chunks. It takes about 20 ms per question, and it doesn't need the embedding model or the embeddings file, so the agent starts faster and uses less memory.
-- **Reranking improves the order, not the recall.** Its MRR is the best (0.50), so it puts the right chunk higher, but with 10 chunks it finds the same number of questions as Naive and Hybrid, and it takes 1.3 s on every search. In an earlier run with 30 candidates it reached 0.77 recall and 0.53 MRR, but it took 4.7 s, which is too much for the agent (I don't keep the files of that run).
-- **Hybrid didn't help.** It gives practically the same as Naive, so the vector part seems to pull the result.
-- **10 chunks.** For BM25, going from 5 to 10 chunks gains one question (26 to 27 out of 39, `DOC-23`) and costs nothing in time. It is a small gain, but finding the right page matters to me, and the other strategies gain more from the extra chunks (Naive goes from 0.56 to 0.67). The price is that the LLM reads twice as much text for each search, so I'll keep an eye on the length of the context and the answers.
+- **BM25.** It ties with Hybrid and Reranking in recall (0.90) and it is the fastest (about 25 ms per question). It doesn't need the embedding model or the embeddings file, so the agent starts faster and uses less memory.
+- **Reranking improves the order, not the recall.** Its MRR is the best (0.65), but it finds the same number of questions and it takes 2.1 s on every search, which is too much when the agent can do several searches per question.
+- **Hybrid didn't help.** It gives the same recall as BM25 and it is slower.
+- **10 chunks.** In the first version, going from 5 to 10 chunks gained one question with BM25 (26 to 27 out of 39) and more with the other strategies. I did not repeat the 5-chunk run with the new chunks. The price of 10 is that the LLM reads twice as much text for each search.
 
 ## Which questions fail
 
-With 10 chunks BM25 fails 12 of the 39 questions. **10 questions fail with all four strategies:** `DOC-12`, `DOC-13`, `DOC-18`, `DOC-21`, `BOTH-01`, `BOTH-03`, `BOTH-08`, `BOTH-10`, `BOTH-11` and `BOTH-14`. The same 10 fail with 5 chunks. I checked each BM25 failure against the sources of the validation set. The files and pages that each strategy returned are in the `failed` column of the summary files.
+BM25 fails 4 of the 39 questions. **3 fail with all four strategies:** `DOC-10`, `BOTH-03` and `BOTH-14`. The files and pages that each strategy returned are in the `failed` column of the summary file.
 
-**8 questions find the right file but not the right page:**
-
-| Question | Expected | BM25 returns | Kind |
+| Question | Expected | BM25 returns | What happens |
 |---|---|---|---|
-| `DOC-11` | BOE-A-2023-3982, p. 3 | p. 2 | Next page |
-| `DOC-21` | BOE-A-2022-7843, pp. 6 and 11 | p. 12, 26, 38 | Next page |
-| `BOTH-03` | INE EPA 2021-T4, p. 2 | p. 1 | Next page |
-| `BOTH-08` | BOE-A-2022-7843, p. 11 | p. 12, 26 | Next page |
-| `BOTH-14` | SEPE annual report 2025, p. 31 | p. 19, 20, 21, 34 | Close |
-| `DOC-01` | BOE-A-2023-12203, p. 9 | p. 43, 48, 52, 53 | Far |
-| `DOC-18` | INE CPI note 2022-03, p. 1 | p. 14 | Far |
-| `BOTH-11` | INE EPA 2020-T2, p. 3 | p. 1, 10, 17 | Far |
+| `DOC-10` | BOE-A-2026-4667, p. 1 | only BOE-A-2026-2547 | Wrong file |
+| `BOTH-03` | INE EPA 2021-T4, p. 2 | EPA notes of other years, and p. 6, 7 and 16 of 2021-T4 | Right file, wrong page |
+| `BOTH-09` | INE EPA 2025-T4, p. 1 | p. 3, 4 and 5 of 2025-T4 | Right file, wrong page |
+| `BOTH-14` | SEPE annual report 2025, p. 31 | p. 20 and 21 | Right file, wrong page |
 
-- In four of them the page is the one next to the right one. I think the passage is probably at the edge between two pages, or the reference page is not the same one the chunk is assigned to. I haven't opened the pages to check it. If I allowed one page of difference, BM25 would go from 0.69 to about 0.79 recall (31 of 39). `DOC-11` is actually solved by Naive, Hybrid and Reranking.
-- In the "far" cases the same terms appear in many pages of the same document. For example, the Ley 12/2023 mentions the "gran tenedor" all over the text, but the definition is on page 9.
-- With 5 chunks BM25 also fails `DOC-23` (right file, page 26 instead of 6), which it finds with 10.
-
-**4 questions don't find the right file:**
-
-- `DOC-12` and `DOC-13` (Real Decreto-ley 32/2021 and 2/2024). The SEPE reports repeat the same words (contracts, subsidy, IPREM) in many more chunks and fill the top 10, so the BOE doesn't appear. Naive does bring the right file in both, but with another page.
-- `BOTH-01` and `BOTH-10`, about the minimum wage against inflation. The question mixes two topics and the CPI press notes win over the BOE. The BOE of 2023 also writes `1080` and the question says `1.080`. No strategy finds the right file here.
-
-So BM25 puts the right file in the top 10 in 35 of the 39 questions (0.90), and the strict criterion is lower mostly because of the page. The agent will send more focused queries to the documents, so I'll check these cases again when the whole agent is working.
+- **`DOC-10` is a new failure.** Before the title it was solved. Both documents are decree-laws of 2026 with similar titles, and the title now pushes the wrong one to the top. I think the title is working against it here, but I haven't checked the chunks.
+- **`BOTH-03` and `BOTH-09`** are about the quarterly press notes of the EPA. The notes of every year have almost the same title and the same words, and only the year changes, so the strategies bring the same section of other years.
+- **`BOTH-09` fails only with BM25** and `BOTH-15` (BdE projections, p. 3) fails only with Hybrid and Reranking, with the right file and other pages. Both are one question out of 39, so I don't read much into them.
+- Before the title the main problem was the file (`DOC-12`, `DOC-13`, `BOTH-01`, `BOTH-10`). Now the right file is almost always found and what fails is the page.
 
 ## Things to keep in mind
 
 - `both` questions are evaluated with the whole question, which is not exactly what the agent will do.
-- There are only 39 questions, so one question is 2.6 points. Small differences between strategies are not conclusive.
-- Reranking runs with 10 candidates in both tables. More candidates would improve it, at the cost of time.
+- There are only 39 questions, so one question is 2.6 points. Small differences between strategies are not conclusive, but the jump from 0.69 to 0.90 is large.
+- The title was added at the beginning of the chunk without limiting its tokens, so some chunks are slightly longer than the 400 tokens of the splitter.
+- Reranking runs with 10 candidates. More candidates would improve it, at the cost of time.
+- I still have to check the effect on the whole agent: before this change the agent answered 58 % of the document questions correctly.
 
 ## Results files
 
-`RAG_evaluation_results_<chunks>_chunks.csv` has the result of each question and `..._summary.csv` the tables above. The `failed` column lists, for each strategy, the questions it fails and the file and page of the chunks it returned. They contain only metrics and file names, no text from the PDFs.
+`RAG_evaluation_results.csv` has the result of each question and `RAG_evaluation_results_summary.csv` the first table above (with the title). The files `RAG_evaluation_results_10_chunks*.csv` and `RAG_evaluation_results_5_chunks*.csv` are the runs with the first version of the chunks. The `failed` column lists, for each strategy, the questions it fails and the file and page of the chunks it returned. They contain only metrics and file names, no text from the PDFs.

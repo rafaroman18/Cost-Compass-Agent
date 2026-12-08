@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import torch
 import json
+from src.utils.document_sources import DOCUMENT_SOURCES
 
 model = SentenceTransformer("BAAI/bge-m3")
 tokenizer = model.tokenizer
@@ -160,8 +161,8 @@ def split_page_in_chunks(page_text: str, page_number: int, file_name: str, block
             # in the final list
             if len(cur_chunk) > 0:
 
-                # Insert the generated chunk
-                chunks.append({'chunk': " ".join(cur_chunk), 'page': page_number, 'file': file_name, 'block': block})
+                # Insert the generated chunk and the title of the documents
+                chunks.append({'chunk': DOCUMENT_SOURCES[file_name].title + ". " +  " ".join(cur_chunk), 'page': page_number, 'file': file_name, 'block': block})
 
                 # Resetting current chunk and counter and inserting overlapping chunks
                 cur_chunk, token_counter  = overlap_chunk(cur_chunk, overlap_tokens)
@@ -174,7 +175,7 @@ def split_page_in_chunks(page_text: str, page_number: int, file_name: str, block
 
                 # Inserting the generated chunks in the long sentence
                 for c in chunks_to_store:
-                    chunks.append({'chunk': c, 'page': page_number, 'file': file_name, 'block': block})
+                    chunks.append({'chunk': DOCUMENT_SOURCES[file_name].title + ". " + c, 'page': page_number, 'file': file_name, 'block': block})
 
                 continue
 
@@ -184,14 +185,14 @@ def split_page_in_chunks(page_text: str, page_number: int, file_name: str, block
 
         # If the sentence is too short, we take that sentence
         # and we will check if the next sentence fits in it too.
-        cur_chunk.append(s)
+        cur_chunk.append(DOCUMENT_SOURCES[file_name].title + ". " + s)
 
         # Adding the number of tokens
         token_counter += sentence_tokens
 
     # Inserting the last chunk that is still open
     if len(cur_chunk) > 0:
-        chunks.append({'chunk': " ".join(cur_chunk), 'page': page_number, 'file': file_name, 'block': block})
+        chunks.append({'chunk': DOCUMENT_SOURCES[file_name].title + ". " + " ".join(cur_chunk), 'page': page_number, 'file': file_name, 'block': block})
 
     return chunks
 

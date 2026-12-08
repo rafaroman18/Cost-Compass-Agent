@@ -9,3 +9,4 @@ class Chunks(BaseModel):
 class RAGResult(BaseModel):
     data_to_retrieve: str = Field(description="La información solicitada.")
     chunks: list[Chunks] = Field(description="Los textos de información recuperados a partir de la información requerida. Incluyen además su fuente.")
+    message: str = Field(default="", description="Aviso sobre la búsqueda, por ejemplo si se ha alcanzado el límite de búsquedas.")

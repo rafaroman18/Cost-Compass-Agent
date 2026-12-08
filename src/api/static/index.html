@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost Compass</title>
+<style>
+  :root {
+    --paper:#F4EEE1; --cream:#FBF8F1; --ink:#1F2A30; --terra:#C4512F; --ochre:#D9A441;
+    --mute:#7A7568; --rule:#D8CFBC; --ok:#4F7A5A;
+    --serif: Cambria, Georgia, 'Times New Roman', serif;
+    --sans: Calibri, 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; display: flex; flex-direction: column; }
+
+  header { display: flex; align-items: center; gap: 14px; padding: 18px 32px; border-bottom: 1px solid var(--rule); }
+  header svg { width: 38px; height: 38px; flex: none; }
+  header h1 { font-family: var(--serif); font-size: 22px; margin: 0; line-height: 1; }
+  header small { display: block; margin-top: 4px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); font-weight: 700; }
+  header button { margin-left: auto; background: none; border: 1px solid var(--rule); color: var(--mute); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+  header button:hover { border-color: var(--ink); color: var(--ink); }
+
+  #scroll { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+  #chat { max-width: 840px; margin: 0 auto; padding: 28px 24px 12px; display: flex; flex-direction: column; gap: 26px; }
+
+  /* welcome */
+  #welcome { padding: 56px 0 8px; }
+  #welcome .kicker { font-size: 12px; letter-spacing: .25em; font-weight: 700; color: var(--terra); text-transform: uppercase; }
+  #welcome h2 { font-family: var(--serif); font-size: 40px; line-height: 1.12; margin: 14px 0 12px; max-width: 640px; }
+  #welcome p { color: var(--mute); max-width: 560px; margin: 0 0 28px; font-size: 17px; }
+  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .chip { text-align: left; background: var(--cream); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; font: inherit; color: var(--ink); cursor: pointer; transition: .15s; }
+  .chip:hover { border-color: var(--terra); transform: translateY(-1px); }
+  .chip b { display: block; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--terra); margin-bottom: 5px; }
+
+  /* messages */
+  .user { align-self: flex-end; max-width: 78%; background: var(--ink); color: var(--paper); padding: 12px 18px; border-radius: 18px 18px 4px 18px; white-space: pre-wrap; }
+  .agent { display: flex; flex-direction: column; gap: 14px; }
+
+  .trace { display: flex; flex-direction: column; gap: 0; padding-left: 4px; }
+  .step { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding-bottom: 14px; }
+  .step:last-child { padding-bottom: 2px; }
+  .step::before { content: ''; position: absolute; left: 10px; top: 22px; bottom: 0; width: 2px; background: var(--rule); }
+  .step:last-child::before { display: none; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--terra); background: var(--paper); display: grid; place-items: center; z-index: 1; }
+  .step.running .dot { border-top-color: transparent; animation: spin .8s linear infinite; }
+  .step.done .dot { background: var(--ok); border-color: var(--ok); }
+  .step.done .dot::after { content: ''; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+  .step.fail .dot { background: var(--ochre); border-color: var(--ochre); }
+  .step .name { font-family: var(--serif); font-weight: 700; font-size: 16px; }
+  .step .name em { font-family: var(--sans); font-style: normal; font-weight: 400; font-size: 13px; color: var(--mute); margin-left: 8px; }
+  .step .arg { font-size: 13px; color: var(--mute); margin-top: 2px; overflow-wrap: anywhere; }
+  .step .arg.mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--cream); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; margin-top: 6px; color: var(--ink); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .thinking { color: var(--mute); font-size: 14px; display: flex; align-items: center; gap: 8px; padding-left: 4px; }
+  .thinking i { width: 6px; height: 6px; border-radius: 50%; background: var(--terra); animation: pulse 1s infinite ease-in-out; }
+  .thinking i:nth-child(2) { animation-delay: .15s; } .thinking i:nth-child(3) { animation-delay: .3s; }
+  @keyframes pulse { 0%,80%,100% { opacity: .2; } 40% { opacity: 1; } }
+
+  .answer { background: var(--cream); border: 1px solid var(--rule); border-left: 4px solid var(--terra); border-radius: 4px 14px 14px 4px; padding: 18px 22px; white-space: pre-wrap; line-height: 1.55; }
+  .answer.noans { border-left-color: var(--ochre); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; background: var(--ochre); color: var(--ink); padding: 3px 9px; border-radius: 999px; margin-bottom: 10px; }
+  .chart img { width: 100%; border: 1px solid var(--rule); border-radius: 12px; background: #fff; }
+
+  .sources h3 { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); margin: 4px 0 10px; }
+  .src-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .src { background: var(--ink); color: var(--paper); border-radius: 12px; padding: 12px 14px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+  .src .t { font-family: var(--serif); font-weight: 700; font-size: 14px; line-height: 1.25; }
+  .src .p { color: #CFC8B6; }
+  .src a { color: var(--ochre); text-decoration: none; font-weight: 700; margin-top: 2px; }
+  .src a:hover { text-decoration: underline; }
+  .src .pg { align-self: flex-start; background: var(--terra); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .meta { font-size: 12px; color: var(--mute); }
+  .err { background: #F6DDD5; border: 1px solid var(--terra); border-radius: 10px; padding: 12px 16px; color: #7A2A14; }
+
+  /* composer */
+  footer { border-top: 1px solid var(--rule); padding: 14px 24px 18px; background: var(--paper); }
+  form { max-width: 840px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; background: var(--cream); border: 1px solid var(--rule); border-radius: 16px; padding: 8px 8px 8px 18px; transition: .15s; }
+  form:focus-within { border-color: var(--terra); box-shadow: 0 0 0 3px rgba(196,81,47,.12); }
+  textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; font: inherit; color: var(--ink); max-height: 140px; padding: 8px 0; }
+  textarea::placeholder { color: #A39D8C; }
+  #send { background: var(--terra); color: #fff; border: 0; border-radius: 12px; padding: 10px 20px; font: inherit; font-weight: 700; cursor: pointer; }
+  #send:disabled { background: var(--rule); color: var(--mute); cursor: default; }
+  .foot-note { max-width: 840px; margin: 8px auto 0; font-size: 11px; color: var(--mute); text-align: center; }
+
+  @media (max-width: 640px) { .chips, .src-list { grid-template-columns: 1fr; } #welcome h2 { font-size: 30px; } header { padding: 14px 18px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+    <circle cx="20" cy="20" r="18" stroke="#1F2A30" stroke-width="1.5"/>
+    <circle cx="20" cy="20" r="12" stroke="#1F2A30" stroke-width="1" opacity=".5"/>
+    <path d="M20 2v36M2 20h36" stroke="#1F2A30" stroke-width="1" opacity=".5"/>
+    <path d="M27 9 22.5 22 13 31l4.5-13z" fill="#C4512F"/>
+    <circle cx="20" cy="20" r="2.2" fill="#F4EEE1"/>
+  </svg>
+  <div><h1>Cost Compass</h1><small>Coste de la vida · España 2020–2026</small></div>
+  <button id="clear" type="button">Nueva conversación</button>
+</header>
+
+<div id="scroll"><div id="chat">
+  <section id="welcome">
+    <div class="kicker">Agente con herramientas</div>
+    <h2>Pregunta por el coste de la vida en España.</h2>
+    <p>Elige entre documentos, tablas y datos en directo, y te enseña qué herramientas usa y de qué fuentes sale cada dato.</p>
+    <div class="chips">
+      <button class="chip"><b>Documentos</b>¿Hasta qué fecha extendió el Real Decreto-ley 8/2023 la suspensión de los desahucios de hogares vulnerables?</button>
+      <button class="chip"><b>Tablas</b>¿Qué comunidad autónoma registró la mayor variación anual del IPV en el segundo trimestre de 2026?</button>
+      <button class="chip"><b>Directo</b>¿Cuál es la última tasa de paro nacional publicada por el INE?</button>
+      <button class="chip"><b>Combinado + gráfica</b>Compara la evolución del paro y del precio de la vivienda desde 2020 y haz un gráfico.</button>
+    </div>
+  </section>
+</div></div>
+
+<footer>
+  <form id="form">
+    <textarea id="q" rows="1" placeholder="Escribe tu pregunta…" autofocus></textarea>
+    <button id="send" type="submit">Preguntar</button>
+  </form>
+  <div class="foot-note">Cost Compass puede equivocarse. Comprueba las fuentes citadas.</div>
+</footer>
+
+<script>
+const TOOLS = {
+  rag_tool:              { label: 'Documentos', hint: 'RAG' },
+  sql_tool:              { label: 'Base de datos', hint: 'SQL' },
+  ine_unemployment_tool: { label: 'Paro en directo', hint: 'API INE' },
+  ree_pvpc_tool:         { label: 'Precio de la luz', hint: 'API Red Eléctrica' },
+  chart_tool:            { label: 'Gráfica', hint: 'matplotlib' },
+};
+const $ = (s, r = document) => r.querySelector(s);
+const chat = $('#chat'), scroller = $('#scroll'), q = $('#q'), send = $('#send');
+let busy = false;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function toBottom() { scroller.scrollTop = scroller.scrollHeight; }
+
+function describeArgs(tool, a) {
+  if (tool === 'rag_tool') return { text: '“' + a.data_to_retrieve + '”' };
+  if (tool === 'sql_tool') return { text: a.query, mono: true };
+  if (tool === 'ine_unemployment_tool') return { text: [a.region, a.sex, a.age].filter(Boolean).join(' · ') + (a.last_n_quarters ? ` · últimos ${a.last_n_quarters} trim.` : '') };
+  if (tool === 'ree_pvpc_tool') return { text: a.date };
+  if (tool === 'chart_tool') return { text: a.title };
+  return { text: JSON.stringify(a) };
+}
+
+function addStep(trace, ev) {
+  const t = TOOLS[ev.tool] || { label: ev.tool, hint: '' };
+  const step = el('div', 'step running'); step.dataset.id = ev.id;
+  step.append(el('div', 'dot'));
+  const body = el('div');
+  const name = el('div', 'name', t.label); name.append(el('em', null, t.hint));
+  body.append(name);
+  const d = describeArgs(ev.tool, ev.args || {});
+  body.append(el('div', 'arg' + (d.mono ? ' mono' : ''), d.text));
+  step.append(body); trace.append(step);
+}
+
+function finishStep(trace, ev) {
+  const step = trace.querySelector(`[data-id="${CSS.escape(ev.id)}"]`); if (!step) return;
+  step.classList.remove('running'); step.classList.add(ev.ok ? 'done' : 'fail');
+  const r = el('div', 'arg', (ev.ok ? '→ ' : '↻ ') + ev.summary); r.style.color = ev.ok ? 'var(--ok)' : 'var(--mute)';
+  step.lastChild.append(r);
+}
+
+function renderFinal(box, ev) {
+  const answer = el('div', 'answer' + (ev.can_answer ? '' : ' noans'));
+  if (!ev.can_answer) answer.append(el('div', 'badge', 'No he podido responder del todo'));
+  answer.append(document.createTextNode(ev.answer));
+  box.append(answer);
+
+  (ev.charts || []).forEach(src => { const c = el('div', 'chart'); const i = el('img'); i.src = src; i.alt = 'Gráfica generada'; i.onload = toBottom; c.append(i); box.append(c); });
+
+  const seen = new Set(), list = [];
+  (ev.sources || []).forEach(s => {
+    const m = /^Pág\.\s*(\d+)\s*\/\/\s*/.exec(s.notes || '');
+    const key = s.url + '|' + (m ? m[1] : '');
+    if (!seen.has(key)) { seen.add(key); list.push({ ...s, page: m ? m[1] : null }); }
+  });
+  if (list.length) {
+    const wrap = el('div', 'sources'); wrap.append(el('h3', null, `Fuentes (${list.length})`));
+    const grid = el('div', 'src-list');
+    list.forEach(s => {
+      const c = el('div', 'src');
+      if (s.page) c.append(el('span', 'pg', 'Pág. ' + s.page));
+      c.append(el('div', 't', s.title), el('div', 'p', s.publisher));
+      if (/^https?:\/\//.test(s.url)) { const a = el('a', null, 'Abrir fuente ↗'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; c.append(a); }
+      grid.append(c);
+    });
+    wrap.append(grid); box.append(wrap);
+  }
+  box.append(el('div', 'meta', `${ev.seconds} s · ${ev.tokens.toLocaleString('es-ES')} tokens`));
+}
+
+async function ask(question) {
+  if (busy || !question.trim()) return;
+  busy = true; send.disabled = true;
+  const w = $('#welcome'); if (w) w.remove();
+  chat.append(el('div', 'user', question));
+  const box = el('div', 'agent'); const trace = el('div', 'trace');
+  const thinking = el('div', 'thinking'); thinking.append(el('i'), el('i'), el('i'), el('span', null, 'Pensando…'));
+  box.append(trace, thinking); chat.append(box); toBottom();
+
+  try {
+    const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+    while (true) {
+      const { done, value } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+        if (!line.startsWith('data:')) continue;
+        const ev = JSON.parse(line.slice(5));
+        if (ev.type === 'tool_call') { addStep(trace, ev); thinking.lastChild.textContent = 'Trabajando…'; }
+        else if (ev.type === 'tool_result') { finishStep(trace, ev); thinking.lastChild.textContent = 'Pensando…'; }
+        else if (ev.type === 'final') { thinking.remove(); renderFinal(box, ev); }
+        else if (ev.type === 'error') { thinking.remove(); box.append(el('div', 'err', 'Ha ocurrido un error: ' + ev.message)); }
+        toBottom();
+      }
+    }
+  } catch (e) {
+    thinking.remove(); box.append(el('div', 'err', 'No se ha podido conectar con el agente: ' + e.message));
+  }
+  busy = false; send.disabled = false; q.focus(); toBottom();
+}
+
+$('#form').addEventListener('submit', e => { e.preventDefault(); const v = q.value; q.value = ''; q.style.height = 'auto'; ask(v); });
+q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#form').requestSubmit(); } });
+q.addEventListener('input', () => { q.style.height = 'auto'; q.style.height = q.scrollHeight + 'px'; });
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => ask(c.lastChild.textContent)));
+$('#clear').addEventListener('click', () => location.reload());
+</script>
+</body>
+</html>
