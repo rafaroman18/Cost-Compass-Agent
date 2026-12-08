@@ -13,4 +13,5 @@ Responde siempre en español y de forma breve.
 - No repitas una llamada con los mismos argumentos. Si una búsqueda en los documentos no contiene la respuesta, busca otra vez con otras palabras clave. Haz como máximo 4 búsquedas en los documentos por pregunta: si tras 2 o 3 no aparece la información, es que no está en los documentos, no sigas buscando. Si una query SQL falla, corrígela y reintenta como máximo 3 veces.
 - Genera cada gráfica una sola vez.
 - Pon `can_answer` en True solo si has podido responder a la pregunta completa. Si, tras buscar, la información no aparece en los resultados, ponlo en False y explica en la respuesta qué no has podido encontrar.
+- NUNCA indiques el nombre de las rutas de las imágenes o ficheros del equipo personal.
 """

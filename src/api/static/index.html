@@ -29,11 +29,7 @@
   #welcome { padding: 56px 0 8px; }
   #welcome .kicker { font-size: 12px; letter-spacing: .25em; font-weight: 700; color: var(--terra); text-transform: uppercase; }
   #welcome h2 { font-family: var(--serif); font-size: 40px; line-height: 1.12; margin: 14px 0 12px; max-width: 640px; }
-  #welcome p { color: var(--mute); max-width: 560px; margin: 0 0 28px; font-size: 17px; }
-  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .chip { text-align: left; background: var(--cream); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; font: inherit; color: var(--ink); cursor: pointer; transition: .15s; }
-  .chip:hover { border-color: var(--terra); transform: translateY(-1px); }
-  .chip b { display: block; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--terra); margin-bottom: 5px; }
+  #welcome p { color: var(--mute); max-width: 560px; margin: 0; font-size: 17px; }
 
   /* messages */
   .user { align-self: flex-end; max-width: 78%; background: var(--ink); color: var(--paper); padding: 12px 18px; border-radius: 18px 18px 4px 18px; white-space: pre-wrap; }
@@ -62,7 +58,7 @@
 
   .answer { background: var(--cream); border: 1px solid var(--rule); border-left: 4px solid var(--terra); border-radius: 4px 14px 14px 4px; padding: 18px 22px; white-space: pre-wrap; line-height: 1.55; }
   .answer.noans { border-left-color: var(--ochre); }
-  .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; background: var(--ochre); color: var(--ink); padding: 3px 9px; border-radius: 999px; margin-bottom: 10px; }
+  .badge { display: block; width: fit-content; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; background: var(--ochre); color: var(--ink); padding: 3px 9px; border-radius: 999px; margin-bottom: 10px; }
   .chart img { width: 100%; border: 1px solid var(--rule); border-radius: 12px; background: #fff; }
 
   .sources h3 { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); margin: 4px 0 10px; }
@@ -86,7 +82,7 @@
   #send:disabled { background: var(--rule); color: var(--mute); cursor: default; }
   .foot-note { max-width: 840px; margin: 8px auto 0; font-size: 11px; color: var(--mute); text-align: center; }
 
-  @media (max-width: 640px) { .chips, .src-list { grid-template-columns: 1fr; } #welcome h2 { font-size: 30px; } header { padding: 14px 18px; } }
+  @media (max-width: 640px) { .src-list { grid-template-columns: 1fr; } #welcome h2 { font-size: 30px; } header { padding: 14px 18px; } }
 </style>
 </head>
 <body>
@@ -108,12 +104,6 @@
     <div class="kicker">Agente con herramientas</div>
     <h2>Pregunta por el coste de la vida en España.</h2>
     <p>Elige entre documentos, tablas y datos en directo, y te enseña qué herramientas usa y de qué fuentes sale cada dato.</p>
-    <div class="chips">
-      <button class="chip"><b>Documentos</b>¿Hasta qué fecha extendió el Real Decreto-ley 8/2023 la suspensión de los desahucios de hogares vulnerables?</button>
-      <button class="chip"><b>Tablas</b>¿Qué comunidad autónoma registró la mayor variación anual del IPV en el segundo trimestre de 2026?</button>
-      <button class="chip"><b>Directo</b>¿Cuál es la última tasa de paro nacional publicada por el INE?</button>
-      <button class="chip"><b>Combinado + gráfica</b>Compara la evolución del paro y del precio de la vivienda desde 2020 y haz un gráfico.</button>
-    </div>
   </section>
 </div></div>
 
@@ -234,7 +224,6 @@ async function ask(question) {
 $('#form').addEventListener('submit', e => { e.preventDefault(); const v = q.value; q.value = ''; q.style.height = 'auto'; ask(v); });
 q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#form').requestSubmit(); } });
 q.addEventListener('input', () => { q.style.height = 'auto'; q.style.height = q.scrollHeight + 'px'; });
-document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => ask(c.lastChild.textContent)));
 $('#clear').addEventListener('click', () => location.reload());
 </script>
 </body>
