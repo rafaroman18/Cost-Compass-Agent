@@ -1,6 +1,7 @@
 import os
 import logging
 from dotenv import load_dotenv
+from pydantic import BaseModel
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import UsageLimits
@@ -34,6 +35,10 @@ async def _limit_rag_calls(ctx: RunContext[Dependencies], tool_def: ToolDefiniti
     return tool_def if ctx.deps.rag_calls < MAX_RAG_CALLS else None
 
 
+async def _limit_chart_calls(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
+    """Hides the chart tool once a chart has been generated in the current question (only 1 chart per answer)."""
+    return tool_def if not ctx.deps.charts else None
+
 class CostCompassAgent():
     def __init__(self, model):
 
@@ -43,9 +48,9 @@ class CostCompassAgent():
         self.cur = con.cursor()
         ## Initializing the retriever to avoid long times in each response
         self.deps = Dependencies(retriever=BM25_Retriever(), db_cur=self.cur)
-        
+
         # Initializing the agent
-        self.agent = Agent(model=model, 
+        self.agent = Agent(model=model,
                            deps_type=Dependencies,
                            system_prompt=AGENT_PROMPT,
                            output_type=FinalAnswer)
@@ -54,7 +59,7 @@ class CostCompassAgent():
         self.agent.tool(rag_tool, retries=3, prepare=_limit_rag_calls)
         self.agent.tool(ine_unemployment_tool, retries=3)
         self.agent.tool(ree_pvpc_tool, retries=3)
-        self.agent.tool(chart_tool, retries=3)
+        self.agent.tool(chart_tool, retries=3, prepare=_limit_chart_calls)
         self.agent.tool(sql_tool, retries=3)
 
     def ask(self, user_prompt: str) -> FinalAnswer:

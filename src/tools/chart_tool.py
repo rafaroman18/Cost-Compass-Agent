@@ -42,6 +42,10 @@ async def chart_tool(ctx: RunContext[Dependencies], chart_type: Literal["line", 
 
     logger.info("Gráfica ← %s | %s | %d etiquetas, %d series", chart_type, title, len(labels), len(series))
 
+    # Checking if a chart is already generated
+    if ctx.deps.charts:
+        return 'Ya se ha generado un gráfico para esta pregunta. No generes otro.'
+    
     # Check if the data is correct
     if not series or not labels:
         raise ModelRetry("Hacen falta etiquetas y al menos una serie.")

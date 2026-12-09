@@ -4,7 +4,7 @@
 
 Cost Compass answers questions about the cost of living in Spain from 2020 to 2026. It crosses four areas (housing, employment, prices and energy), reads official reports and laws, queries statistical tables and calls live public APIs, and it answers with its sources.
 
-> Status: work in progress. Steps 1 to 7 are done, step 8 is pending. See the roadmap below.
+> Status: done!
 
 ## What it can answer
 
@@ -59,7 +59,7 @@ The agent is evaluated with 92 questions in Spanish (`Steps/Step 2 - Validation 
 | 5 | SQL tool, evaluated separately | Done |
 | 6 | Agent: tool selection by the LLM and answer with sources | Done |
 | 7 | Agent evaluation with the validation set | Done |
-| 8 | Demo, API and error analysis | Planned |
+| 8 | Demo, API and error analysis | Done |
 
 The experiment is which RAG strategy works best (naive, BM25, hybrid, reranking), measured with recall@k and MRR.
 
