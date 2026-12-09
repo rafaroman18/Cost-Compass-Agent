@@ -159,15 +159,18 @@ function finishStep(trace, ev) {
 }
 
 function renderFinal(box, ev) {
+  // Inserting the answer
   const answer = el('div', 'answer' + (ev.can_answer ? '' : ' noans'));
   if (!ev.can_answer) answer.append(el('div', 'badge', 'No he podido responder del todo'));
   answer.append(document.createTextNode(ev.answer));
   box.append(answer);
 
+  // Inserting the charts
   (ev.charts || []).forEach(src => { const c = el('div', 'chart'); const i = el('img'); i.src = src; i.alt = 'Gráfica generada'; i.onload = toBottom; c.append(i); box.append(c); });
 
   const seen = new Set(), list = [];
-  (ev.sources || []).forEach(s => {
+  const sources = ev.can_answer ? (ev.sources || []) : [];
+  sources.forEach(s => {
     const m = /^Pág\.\s*(\d+)\s*\/\/\s*/.exec(s.notes || '');
     const key = s.url + '|' + (m ? m[1] : '');
     if (!seen.has(key)) { seen.add(key); list.push({ ...s, page: m ? m[1] : null }); }

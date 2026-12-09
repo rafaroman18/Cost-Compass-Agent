@@ -11,7 +11,7 @@ import logging
 setup_logging()
 logger = logging.getLogger(__name__)
 
-MAX_ROWS=50
+MAX_ROWS=100
 
 async def sql_tool(ctx: RunContext[Dependencies], query: str) -> SQLResult:
     """

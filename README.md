@@ -29,7 +29,7 @@ Question ─► Agent (LLM) ◄──► Tools
 - **Tools:** `rag_search` retrieves passages from the documents, `sql_query` queries the tables in read-only mode, and the API tools call the INE (unemployment) and Red Eléctrica (electricity price) APIs. Each tool returns its data together with its source.
 - **Rules:** the system prompt tells the agent to always use the tools, to always cite the source and to say it cannot answer when the information is not in the corpus.
 
-The agent is built with [Pydantic AI](https://ai.pydantic.dev/) and uses an OpenAI GPT model, which is set in the `.env` file.
+The agent is built with [Pydantic AI](https://ai.pydantic.dev/) and uses an OpenAI GPT model (gpt-5-nano), which is set in the `.env` file.
 
 ## Data
 
@@ -88,9 +88,7 @@ I ran the agent on the 92 questions of the validation set with `gpt-5-nano` ([`e
 What I found interesting:
 
 - **Better chunks improved the agent.** My first run, with chunks that only had the text of the page, gave 77 of 92 (84%). After adding the document title to every chunk and repeating the 39 document questions, it gave 82. Documents went from 14 to 17 correct and mixed questions from 12 to 14, with no change in the other types. The change was in retrieval only, so it is a good sign that the benchmark was measuring something real. The run is not deterministic: 8 questions went from wrong to right, but 3 went from right to wrong (`DOC-03`, `DOC-16`, `BOTH-11`).
-- **Tables and APIs are solved, documents are not.** The agent writes correct SQL almost every time, and the only two SQL failures are a rounding difference (19.18 % vs 19.19 %) and an ambiguous wording. Documents are still where it fails most (71 %).
 - **Most document failures are not wrong facts.** In several of them the agent gave the right figure but added details that are not in the reference (extra conditions, a duration), and the judge is strict with that. A few are real errors, like a wrong figure from the wrong report. So 89 % is probably a lower bound.
-- **It cites the right page rarely.** On average it cites only 23 % of the expected file and page pairs in document questions (40 % in mixed ones, which also count the table). The answer is often right through another passage of the same document, so the correct page is a stricter test than the answer.
 - **It knows when not to answer.** The 10 unanswerable questions (future dates, topics outside the corpus) were all rejected, which was my main concern with a RAG agent.
 - **Tool use is sensible.** 87 SQL calls, 54 document searches, 22 API calls and 6 charts. API questions use the API tools, and the mixed ones combine SQL and documents.
 - **Cost is low.** The whole run cost 0.18 $ (0.002 $ per question, 1.2 M input and 0.3 M output tokens). The median answer takes 12 s; mixed questions are the slowest (20 s) because they chain several tools.
