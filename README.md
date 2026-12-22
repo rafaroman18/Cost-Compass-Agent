@@ -29,7 +29,7 @@ Question ─► Agent (LLM) ◄──► Tools
 - **Tools:** `rag_search` retrieves passages from the documents, `sql_query` queries the tables in read-only mode, and the API tools call the INE (unemployment) and Red Eléctrica (electricity price) APIs. Each tool returns its data together with its source.
 - **Rules:** the system prompt tells the agent to always use the tools, to always cite the source and to say it cannot answer when the information is not in the corpus.
 
-The agent is built with [Pydantic AI](https://ai.pydantic.dev/) and uses an OpenAI GPT model (gpt-5-nano), which is set in the `.env` file.
+The agent is built with [Pydantic AI](https://ai.pydantic.dev/) and uses an OpenAI GPT model (gpt-6-luna), which is set in the `.env` file.
 
 ## Data
 
@@ -71,7 +71,7 @@ The RAG strategies are compared in [`Step 4 - RAG Benchmark.md`](Steps/Step%204%
 
 ### Whole agent
 
-I ran the agent on the 92 questions of the validation set with `gpt-5-nano` ([`evaluate_agent.py`](Steps/Step%207%20-%20Agent%20evaluation/evaluate_agent.py), results in [`agent_evaluation_results.csv`](Steps/Step%207%20-%20Agent%20evaluation/agent_evaluation_results.csv)). An LLM judge compares each answer with the reference answer. For questions with numbers I also check the figure automatically.
+I ran the agent on the 92 questions of the validation set with `gpt-6-luna` ([`evaluate_agent.py`](Steps/Step%207%20-%20Agent%20evaluation/evaluate_agent.py), results in [`agent_evaluation_results.csv`](Steps/Step%207%20-%20Agent%20evaluation/agent_evaluation_results.csv)). An LLM judge compares each answer with the reference answer. For questions with numbers I also check the figure automatically.
 
 **The agent answered 82 of 92 questions correctly (89%).** There were no execution errors.
 

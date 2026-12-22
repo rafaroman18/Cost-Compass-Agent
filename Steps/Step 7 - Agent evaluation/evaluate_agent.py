@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from pydantic_ai import Agent
 from src.agent.cost_compass_agent import CostCompassAgent
 from src.utils.table_sources import TABLE_SOURCES
+from judge_prompt import JUDGE_PROMPT
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -24,8 +25,8 @@ HERE = Path(__file__).parent
 EVAL_SET = HERE.parent / 'Step 2 - Validation set' / 'eval_set.jsonl'
 OUTPUT_CSV = HERE / 'agent_evaluation_results.csv'
 
-# USD per million tokens (gpt-5-nano)
-PRICE_INPUT, PRICE_OUTPUT = 0.05, 0.40
+# USD per million tokens (gpt-6-luna)
+PRICE_INPUT, PRICE_OUTPUT = 0.1, 0.5
 
 COLUMNS = ['id', 'category', 'difficulty', 'question', 'expected_answer', 'agent_answer', 'can_answer',
            'numeric_ok', 'judge_correct', 'judge_reason', 'source_recall', 'tools_used', 'n_sources',
@@ -91,13 +92,14 @@ def source_recall(q: dict, sources: list):
 
 
 def judge(judge_agent: Agent, q: dict, answer: str) -> Verdict:
-    prompt = (f"Pregunta: {q['question']}\n"
-              f"Respuesta de referencia: {q['answer']}\n"
-              f"Respuesta del agente: {answer}\n\n"
-              "¿La respuesta del agente es correcta respecto a la de referencia? Los números siguen el formato español "
-              "(coma decimal, punto de miles): 111,095 es lo mismo que 111.095 y que 111,1 redondeado. Acepta otras "
-              "redacciones, redondeos razonables y detalles adicionales que no contradigan la referencia. Si la referencia dice que no se puede responder, es correcta solo si el agente dice que no "
-              "tiene esa información. Es incorrecta si contradice la referencia o inventa datos.")
+    tolerance = ''
+    if q.get('numeric'):
+        values = '; '.join(f"{n['value']} (tolerancia ±{n['tol']})" for n in q['numeric'])
+        tolerance = f"<tolerancia>{values}</tolerancia>\n"
+    prompt = (f"<pregunta>{q['question']}</pregunta>\n"
+              f"<referencia>{q['answer']}</referencia>\n"
+              f"{tolerance}"
+              f"<respuesta_agente>{answer}</respuesta_agente>")
     return judge_agent.run_sync(prompt).output
 
 
@@ -125,7 +127,9 @@ def main():
 
     model = f"openai:{os.getenv('GPT_LIGHT_MODEL')}"
     agent = CostCompassAgent(model)
-    judge_agent = Agent(f"openai:{os.getenv('GPT_JUDGE_MODEL') or os.getenv('GPT_LIGHT_MODEL')}", output_type=Verdict)
+    judge_agent = Agent(f"openai:{os.getenv('GPT_JUDGE_MODEL')}", 
+                        system_prompt=JUDGE_PROMPT,
+                        output_type=Verdict)
 
     new_file = not OUTPUT_CSV.exists()
     with open(OUTPUT_CSV, 'a', newline='', encoding='utf-8') as f:
