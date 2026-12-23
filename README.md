@@ -4,8 +4,6 @@
 
 Cost Compass answers questions about the cost of living in Spain from 2020 to 2026. It crosses four areas (housing, employment, prices and energy), reads official reports and laws, queries statistical tables and calls live public APIs, and it answers with its sources.
 
-> Status: done!
-
 ## What it can answer
 
 - **Facts in documents:** "What cap did Real Decreto-ley 6/2022 put on rent updates, and until when?"
@@ -73,7 +71,7 @@ The RAG strategies are compared in [`Step 4 - RAG Benchmark.md`](Steps/Step%204%
 
 I ran the agent on the 92 questions of the validation set with `gpt-6-luna` ([`evaluate_agent.py`](Steps/Step%207%20-%20Agent%20evaluation/evaluate_agent.py), results in [`agent_evaluation_results.csv`](Steps/Step%207%20-%20Agent%20evaluation/agent_evaluation_results.csv)). An LLM judge compares each answer with the reference answer. For questions with numbers I also check the figure automatically.
 
-**The agent answered 82 of 92 questions correctly (89%).** There were no execution errors.
+**The agent answered 82 of 92 questions correctly (93%).** There were no execution errors.
 
 ![Accuracy by question type](Steps/Step%207%20-%20Agent%20evaluation/accuracy_by_category.png)
 
@@ -91,7 +89,7 @@ What I found interesting:
 - **Most document failures are not wrong facts.** In several of them the agent gave the right figure but added details that are not in the reference (extra conditions, a duration), and the judge is strict with that. A few are real errors, like a wrong figure from the wrong report. So 89 % is probably a lower bound.
 - **It knows when not to answer.** The 10 unanswerable questions (future dates, topics outside the corpus) were all rejected, which was my main concern with a RAG agent.
 - **Tool use is sensible.** 87 SQL calls, 54 document searches, 22 API calls and 6 charts. API questions use the API tools, and the mixed ones combine SQL and documents.
-- **Cost is low.** The whole run cost 0.18 $ (0.002 $ per question, 1.2 M input and 0.3 M output tokens). The median answer takes 12 s; mixed questions are the slowest (20 s) because they chain several tools.
+- **Cost is low.** The whole run cost 0.099 $. The mean answer takes 4,84 s.
 - **Difficulty does not predict the result.** Easy questions scored 91 %, medium 88 % and hard 90 %. The type of question matters much more than its difficulty.
 
 ## Setup
