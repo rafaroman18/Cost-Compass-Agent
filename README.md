@@ -4,6 +4,8 @@
 
 Cost Compass answers questions about the cost of living in Spain from 2020 to 2026. It crosses four areas (housing, employment, prices and energy), reads official reports and laws, queries statistical tables and calls live public APIs, and it answers with its sources.
 
+https://github.com/user-attachments/assets/a4f0db4e-6c2a-4b97-8d78-dbf71e7e8e33
+
 ## What it can answer
 
 - **Facts in documents:** "What cap did Real Decreto-ley 6/2022 put on rent updates, and until when?"
@@ -15,7 +17,9 @@ Cost Compass answers questions about the cost of living in Spain from 2020 to 20
 ## How it works
 
 ```
-Question ─► Agent (LLM) ◄──► Tools
+Questi
+
+on ─► Agent (LLM) ◄──► Tools
                 │             · rag_search
                 │             · sql_query
                 |             · chart_tool
