@@ -75,27 +75,27 @@ The RAG strategies are compared in [`Step 4 - RAG Benchmark.md`](Steps/Step%204%
 
 I ran the agent on the 92 questions of the validation set with `gpt-6-luna` ([`evaluate_agent.py`](Steps/Step%207%20-%20Agent%20evaluation/evaluate_agent.py), results in [`agent_evaluation_results.csv`](Steps/Step%207%20-%20Agent%20evaluation/agent_evaluation_results.csv)). An LLM judge compares each answer with the reference answer. For questions with numbers I also check the figure automatically.
 
-**The agent answered 82 of 92 questions correctly (93%).** There were no execution errors.
+**The agent answered 86 of 92 questions correctly (93%).** There were no execution errors.
 
 ![Accuracy by question type](Steps/Step%207%20-%20Agent%20evaluation/accuracy_by_category.png)
 
-| Type | Questions | Correct | Notes |
-|---|---|---|---|
-| API | 10 | 10 | It picks the right tool and the live value is correct |
-| No answer | 10 | 10 | It never invents data: `can_answer` was false in all 10 |
-| SQL | 33 | 31 | 89% of the expected tables were cited |
-| Both (documents + tables) | 15 | 14 | It combines the two sources well |
-| Documents | 24 | 17 | The weakest type, but it improved from 14 |
+| Type | Questions | Correct | Expected sources cited | Mean time |
+|---|---|---|---|---|
+| API | 10 | 10 | 100% | 4.1 s |
+| No answer | 10 | 10 | not applicable | 4.6 s |
+| SQL | 33 | 32 | 100% | 5.0 s |
+| Both (documents + tables) | 15 | 13 | 53% | 5.6 s |
+| Documents | 24 | 21 | 27% | 4.5 s |
 
 What I found interesting:
 
 - **Better chunks improved the agent.** My first run, with chunks that only had the text of the page, gave 77 of 92 (84%). After adding the document title to every chunk and repeating the 39 document questions, it gave 82. Documents went from 14 to 17 correct and mixed questions from 12 to 14, with no change in the other types. The change was in retrieval only, so it is a good sign that the benchmark was measuring something real. The run is not deterministic: 8 questions went from wrong to right, but 3 went from right to wrong (`DOC-03`, `DOC-16`, `BOTH-11`).
 - **Most document failures are not wrong facts.** In several of them the agent gave the right figure but added details that are not in the reference (extra conditions, a duration), and the judge is strict with that. A few are real errors, like a wrong figure from the wrong report. So 89 % is probably a lower bound.
 - **It knows when not to answer.** The 10 unanswerable questions (future dates, topics outside the corpus) were all rejected, which was my main concern with a RAG agent.
-- **Tool use is sensible.** 87 SQL calls, 54 document searches, 22 API calls and 6 charts. API questions use the API tools, and the mixed ones combine SQL and documents.
-- **Cost is low.** The whole run cost 0.099 $. The mean answer takes 4,84 s.
-- **Difficulty does not predict the result.** Easy questions scored 91 %, medium 88 % and hard 90 %. The type of question matters much more than its difficulty.
-
+- **Tool use is sensible.** 72 SQL calls, 41 document searches and 12 API calls (6 for unemployment and 6 for the electricity price), with no chart calls in this run. API questions use the API tools, and the mixed ones combine SQL and documents.
+- **Cost is low.** The whole run cost 0.099 $ (judge not included). The mean answer takes 4,84 s.
+- **Difficulty matters a little.** Easy questions scored 100% (22/22), medium 96% (48/50) and hard 80% (16/20). Four of the six failures are hard questions.
+  
 ## Setup
 
 ```bash
@@ -139,5 +139,5 @@ General Structure.md          working plan
 ## Limitations
 
 - The corpus is closed: documents and data until November 2026.
-- The validation set has 92 questions written by me, so small differences between two strategies are not reliable. The judge is an LLM (the same model as the agent), so the accuracy has some noise.
+- The validation set has 92 questions written by me, so small differences between two strategies are not reliable. The judge is an LLM, so the accuracy has some noise.
 - The PDFs cannot be shared, so the results can only be reproduced by downloading the sources again.
